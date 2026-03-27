@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comprehensive Reservoir Petrophysics App</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Segoe UI", Tahoma, sans-serif; background: #f4f7fb; color: #1d2939; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    .sidebar { background: #0f172a; color: #e2e8f0; padding: 20px 14px; }
+    .brand { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+    .sub { font-size: 12px; color: #94a3b8; margin-bottom: 20px; }
+    .tab { display: block; width: 100%; text-align: right; border: 0; background: transparent; color: #cbd5e1; padding: 10px 12px; border-radius: 8px; cursor: pointer; margin-bottom: 6px; font-size: 14px; }
+    .tab.active, .tab:hover { background: #1e293b; color: #fff; }
+    .main { padding: 24px; }
+    .header { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    .header h1 { font-size: 22px; margin-bottom: 6px; }
+    .header p { color: #475467; font-size: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .label { font-size: 12px; color: #667085; margin-bottom: 6px; }
+    .val { font-size: 22px; font-weight: 700; color: #0f172a; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    .panel h3 { margin-bottom: 10px; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid #edf2f7; padding: 8px; text-align: right; }
+    th { background: #f8fafc; color: #475467; }
+    input, select { width: 100%; padding: 8px; border: 1px solid #d0d5dd; border-radius: 8px; margin-bottom: 8px; }
+    .btn { border: 0; background: #2563eb; color: #fff; padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+    .btn:hover { background: #1d4ed8; }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: sticky; top: 0; z-index: 2; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Reservoir Petrophysics</div>
+      <div class="sub">Interactive Web Application</div>
+      <button class="tab active" data-target="dashboard">لوحة التحكم</button>
+      <button class="tab" data-target="porosity">المسامية</button>
+      <button class="tab" data-target="saturation">الإشباع</button>
+      <button class="tab" data-target="permeability">النفاذية</button>
+      <button class="tab" data-target="lithology">الليثولوجيا</button>
+      <button class="tab" data-target="crud">إدارة البيانات</button>
+    </aside>
+
+    <main class="main">
+      <div class="header">
+        <h1>Comprehensive Interactive Reservoir Petrophysics</h1>
+        <p>حسابات المسامية والإشباع والنفاذية مع تصور تفاعلي وإدارة بيانات كاملة.</p>
+      </div>
+
+      <section id="dashboard" class="section active">
+        <div class="kpis">
+          <div class="card"><div class="label">ϕ الفعالة</div><div class="val" id="phiEffKpi">0.00</div></div>
+          <div class="card"><div class="label">Sw</div><div class="val" id="swKpi">0.00</div></div>
+          <div class="card"><div class="label">k (mD)</div><div class="val" id="kKpi">0.00</div></div>
+          <div class="card"><div class="label">NTG</div><div class="val" id="ntgKpi">0.00</div></div>
+        </div>
+        <div class="grid">
+          <div class="panel">
+            <h3>Depth Track</h3>
+            <canvas id="depthChart" height="220"></canvas>
+          </div>
+          <div class="panel">
+            <h3>Lithology Crossplot</h3>
+            <canvas id="lithChart" height="220"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="porosity" class="section">
+        <div class="panel">
+          <h3>حساب المسامية (Density / Neutron / Sonic)</h3>
+          <div class="grid">
+            <div>
+              <input id="rhoBulk" type="number" step="0.001" placeholder="Bulk Density (g/cc)">
+              <input id="rhoMatrix" type="number" step="0.001" value="2.65" placeholder="Matrix Density">
+              <input id="rhoFluid" type="number" step="0.001" value="1.00" placeholder="Fluid Density">
+              <input id="nPhi" type="number" step="0.001" placeholder="Neutron Porosity (v/v)">
+              <input id="dtLog" type="number" step="0.1" placeholder="Sonic DT (us/ft)">
+              <button class="btn" onclick="calcPorosity()">احسب المسامية</button>
+            </div>
+            <div class="panel">
+              <h3>النتائج</h3>
+              <table>
+                <tr><th>المعادلة</th><th>القيمة</th></tr>
+                <tr><td>ϕ Density</td><td id="phiDensity">-</td></tr>
+                <tr><td>ϕ Sonic</td><td id="phiSonic">-</td></tr>
+                <tr><td>ϕ Total</td><td id="phiTotal">-</td></tr>
+                <tr><td>ϕ Effective</td><td id="phiEffective">-</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="saturation" class="section">
+        <div class="panel">
+          <h3>حساب الإشباع المائي (Archie)</h3>
+          <input id="a" type="number" step="0.01" value="1" placeholder="a">
+          <input id="m" type="number" step="0.01" value="2" placeholder="m">
+          <input id="n" type="number" step="0.01" value="2" placeholder="n">
+          <input id="rw" type="number" step="0.001" placeholder="Rw (ohm.m)">
+          <input id="rt" type="number" step="0.001" placeholder="Rt (ohm.m)">
+          <button class="btn" onclick="calcSw()">احسب Sw</button>
+          <table>
+            <tr><th>العنصر</th><th>القيمة</th></tr>
+            <tr><td>Sw</td><td id="swResult">-</td></tr>
+            <tr><td>Sh = 1 - Sw</td><td id="shResult">-</td></tr>
+          </table>
+        </div>
+      </section>
+
+      <section id="permeability" class="section">
+        <div class="panel">
+          <h3>حساب النفاذية (Timur)</h3>
+          <input id="swi" type="number" step="0.001" placeholder="Swi">
+          <button class="btn" onclick="calcK()">احسب k</button>
+          <table>
+            <tr><th>النموذج</th><th>القيمة</th></tr>
+            <tr><td>k Timur (mD)</td><td id="kResult">-</td></tr>
+          </table>
+        </div>
+      </section>
+
+      <section id="lithology" class="section">
+        <div class="panel">
+          <h3>تحديد الليثولوجيا (Density-Neutron)</h3>
+          <p id="lithResult">أدخل قيم المسامية لحساب نوع الصخر.</p>
+        </div>
+      </section>
+
+      <section id="crud" class="section">
+        <div class="panel">
+          <h3>CRUD Dataset</h3>
+          <input id="depthIn" type="number" step="0.1" placeholder="Depth (m)">
+          <input id="phiIn" type="number" step="0.001" placeholder="Phi (v/v)">
+          <input id="swIn" type="number" step="0.001" placeholder="Sw (v/v)">
+          <button class="btn" onclick="addRow()">إضافة سجل</button>
+          <table id="dataTable">
+            <thead><tr><th>Depth</th><th>Phi</th><th>Sw</th><th>حذف</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll(".tab");
+    const sections = document.querySelectorAll(".section");
+    tabs.forEach(tab => tab.addEventListener("click", () => {
+      tabs.forEach(t => t.classList.remove("active"));
+      sections.forEach(s => s.classList.remove("active"));
+      tab.classList.add("active");
+      document.getElementById(tab.dataset.target).classList.add("active");
+    }));
+
+    function toNum(id) { return parseFloat(document.getElementById(id).value) || 0; }
+    function f(v) { return Number.isFinite(v) ? v.toFixed(3) : "-"; }
+
+    function calcPorosity() {
+      const rhoBulk = toNum("rhoBulk");
+      const rhoMatrix = toNum("rhoMatrix");
+      const rhoFluid = toNum("rhoFluid");
+      const nPhi = toNum("nPhi");
+      const dtLog = toNum("dtLog");
+      const dtMatrix = 55.5;
+      const dtFluid = 189;
+      const phiD = (rhoMatrix - rhoBulk) / (rhoMatrix - rhoFluid);
+      const phiS = (dtLog - dtMatrix) / (dtFluid - dtMatrix);
+      const phiT = (phiD + nPhi + phiS) / 3;
+      const vsh = 0.15;
+      const phiE = phiT * (1 - vsh);
+      document.getElementById("phiDensity").textContent = f(phiD);
+      document.getElementById("phiSonic").textContent = f(phiS);
+      document.getElementById("phiTotal").textContent = f(phiT);
+      document.getElementById("phiEffective").textContent = f(phiE);
+      document.getElementById("phiEffKpi").textContent = f(phiE);
+      document.getElementById("lithResult").textContent = phiD > 0.18 && nPhi > 0.16 ? "Limestone / Dolomite محتمل" : "Sandstone / Shaly Sand محتمل";
+    }
+
+    function calcSw() {
+      const a = toNum("a") || 1;
+      const m = toNum("m") || 2;
+      const n = toNum("n") || 2;
+      const rw = toNum("rw");
+      const rt = toNum("rt");
+      const phi = parseFloat(document.getElementById("phiEffective").textContent) || 0.12;
+      let sw = Math.pow((a * rw) / (Math.pow(phi, m) * rt), 1 / n);
+      sw = Math.max(0, Math.min(1, sw));
+      const sh = 1 - sw;
+      document.getElementById("swResult").textContent = f(sw);
+      document.getElementById("shResult").textContent = f(sh);
+      document.getElementById("swKpi").textContent = f(sw);
+      const net = sw < 0.6 ? 0.72 : 0.38;
+      document.getElementById("ntgKpi").textContent = f(net);
+    }
+
+    function calcK() {
+      const swi = toNum("swi") || 0.25;
+      const phi = parseFloat(document.getElementById("phiEffective").textContent) || 0.12;
+      const k = 1000 * Math.pow(phi, 4.4) / Math.pow(swi, 2);
+      document.getElementById("kResult").textContent = f(k);
+      document.getElementById("kKpi").textContent = f(k);
+    }
+
+    const rows = [];
+    function addRow() {
+      const d = toNum("depthIn");
+      const p = toNum("phiIn");
+      const s = toNum("swIn");
+      if (!d) return;
+      rows.push({ d, p, s });
+      renderRows();
+    }
+    function delRow(i) {
+      rows.splice(i, 1);
+      renderRows();
+    }
+    function renderRows() {
+      const body = document.querySelector("#dataTable tbody");
+      body.innerHTML = rows.map((r, i) =>
+        `<tr><td>${r.d.toFixed(1)}</td><td>${r.p.toFixed(3)}</td><td>${r.s.toFixed(3)}</td><td><button class="btn" onclick="delRow(${i})">حذف</button></td></tr>`
+      ).join("");
+    }
+
+    const depthChart = new Chart(document.getElementById("depthChart"), {
+      type: "line",
+      data: {
+        labels: [2136, 2145, 2158, 2170, 2185, 2200, 2215, 2229],
+        datasets: [
+          { label: "Phi", data: [0.12, 0.15, 0.18, 0.2, 0.16, 0.19, 0.14, 0.11], borderColor: "#2563eb", tension: 0.35 },
+          { label: "Sw", data: [0.62, 0.58, 0.49, 0.44, 0.55, 0.5, 0.63, 0.67], borderColor: "#14b8a6", tension: 0.35 }
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+    });
+
+    const lithChart = new Chart(document.getElementById("lithChart"), {
+      type: "scatter",
+      data: {
+        datasets: [
+          { label: "Sandstone", data: [{x:0.08,y:2.68},{x:0.14,y:2.55},{x:0.2,y:2.4}], backgroundColor:"#f59e0b" },
+          { label: "Limestone", data: [{x:0.12,y:2.72},{x:0.18,y:2.6},{x:0.23,y:2.5}], backgroundColor:"#3b82f6" },
+          { label: "Dolomite", data: [{x:0.1,y:2.85},{x:0.16,y:2.73},{x:0.2,y:2.63}], backgroundColor:"#22c55e" }
+        ]
+      },
+      options: {
+        plugins: { legend: { position: "bottom" } },
+        scales: { x: { title: { display: true, text: "Neutron Porosity" } }, y: { title: { display: true, text: "Density (g/cc)" } } }
+      }
+    });
+  </script>
+</body>
+</html>
